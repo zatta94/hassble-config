@@ -64,3 +64,64 @@ devices:
       - key: tensione_batteria
         preset: battery_voltage
         update_interval: 60s
+
+      # ---- FAP: dettagli ----
+      # 0 = passiva, 1 = attiva (conta solo se fap_rigenerazione = 1)
+      - key: fap_rigenerazione_attiva
+        mode: "01"
+        pid: "8B"
+        decode: { offset: 1, length: 1, type: uint8, bitmask: 2, scale: 0.5 }
+        icon: "mdi:fire-alert"
+        update_interval: 30s
+
+      - key: fap_km_medi_tra_rigenerazioni
+        mode: "01"
+        pid: "8B"
+        formula: "f*256+g"
+        unit: "km"
+        state_class: measurement
+        icon: "mdi:map-marker-distance"
+        update_interval: 5m
+
+      - key: fap_temperatura
+        mode: "01"
+        pid: "7C"
+        formula: "(b*256+c)/10-40"
+        unit: "°C"
+        device_class: temperature
+        state_class: measurement
+        update_interval: 15s
+
+      # ---- Guasti ----
+      # 0 = spia motore spenta, 1 = accesa
+      - key: spia_motore
+        mode: "01"
+        pid: "01"
+        decode: { offset: 0, length: 1, type: uint8, bitmask: 128, scale: 0.0078125 }
+        icon: "mdi:engine"
+        update_interval: 60s
+
+      - key: numero_errori
+        mode: "01"
+        pid: "01"
+        decode: { offset: 0, length: 1, type: uint8, bitmask: 127 }
+        icon: "mdi:alert-circle"
+        update_interval: 60s
+
+      # ---- Uso e manutenzione ----
+      - key: contachilometri
+        preset: odometer
+        update_interval: 5m
+
+      - key: temperatura_olio
+        mode: "01"
+        pid: "5C"
+        formula: "a-40"
+        unit: "°C"
+        device_class: temperature
+        state_class: measurement
+        update_interval: 30s
+
+      - key: temperatura_esterna
+        preset: ambient_temp
+        update_interval: 60s
