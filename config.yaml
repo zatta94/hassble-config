@@ -93,18 +93,19 @@ devices:
         update_interval: 15s
 
       # ---- Guasti ----
-      # 0 = spia motore spenta, 1 = accesa
+      # Rispondono almeno due centraline: a = prima risposta, g = seconda. Qui si sommano.
+      # 0 = spia motore spenta, 1 o piu = accesa
       - key: spia_motore
         mode: "01"
         pid: "01"
-        decode: { offset: 0, length: 1, type: uint8, bitmask: 128, scale: 0.0078125 }
+        formula: "floor(a/128)+floor(g/128)"
         icon: "mdi:engine"
         update_interval: 60s
 
       - key: numero_errori
         mode: "01"
         pid: "01"
-        decode: { offset: 0, length: 1, type: uint8, bitmask: 127 }
+        formula: "(a%128)+(g%128)"
         icon: "mdi:alert-circle"
         update_interval: 60s
 
@@ -113,110 +114,26 @@ devices:
         preset: odometer
         update_interval: 5m
 
-      - key: temperatura_olio
-        mode: "01"
-        pid: "5C"
-        formula: "a-40"
-        unit: "°C"
-        device_class: temperature
-        state_class: measurement
-        update_interval: 30s
-
       - key: temperatura_esterna
         preset: ambient_temp
         update_interval: 60s
 
-      # ===== SCANSIONE TEMPORANEA: inizio =====
-      # Serve solo a scoprire cosa fornisce l'auto. Dopo la scelta, cancella fino a "fine".
+      # ---- Scelti dopo la scansione ----
+      - { key: giri_motore, preset: rpm, update_interval: 15s }
+      - { key: velocita, preset: speed, update_interval: 15s }
+      - { key: carico_motore, preset: engine_load, update_interval: 30s }
+      - { key: consumo_istantaneo, mode: "01", pid: "5E", formula: "(a*256+b)/20", unit: "L/h", state_class: measurement, accuracy_decimals: 1, icon: "mdi:fuel", update_interval: 30s }
+      - { key: adblue_livello, mode: "01", pid: "85", formula: "f/2.55", unit: "%", state_class: measurement, accuracy_decimals: 0, icon: "mdi:water-percent", update_interval: 5m }
+      - { key: fap_minuti_medi_tra_rigenerazioni, mode: "01", pid: "8B", formula: "d*256+e", unit: "min", device_class: duration, state_class: measurement, accuracy_decimals: 0, update_interval: 5m }
+      - { key: km_con_spia_accesa, mode: "01", pid: "21", formula: "a*256+b", unit: "km", device_class: distance, state_class: measurement, accuracy_decimals: 0, update_interval: 5m }
+      - { key: km_da_reset_errori, mode: "01", pid: "31", formula: "a*256+b", unit: "km", device_class: distance, state_class: measurement, accuracy_decimals: 0, update_interval: 5m }
 
-      # ---- PID che l'auto dichiara di supportare (maschere di bit, si decodificano in HA) ----
-      - { key: scan_supportati_00, mode: "01", pid: "00", formula: "a*16777216+b*65536+c*256+d", accuracy_decimals: 0, update_interval: 2m }
-      - { key: scan_supportati_20, mode: "01", pid: "20", formula: "a*16777216+b*65536+c*256+d", accuracy_decimals: 0, update_interval: 2m }
-      - { key: scan_supportati_40, mode: "01", pid: "40", formula: "a*16777216+b*65536+c*256+d", accuracy_decimals: 0, update_interval: 2m }
-      - { key: scan_supportati_60, mode: "01", pid: "60", formula: "a*16777216+b*65536+c*256+d", accuracy_decimals: 0, update_interval: 2m }
-      - { key: scan_supportati_80, mode: "01", pid: "80", formula: "a*16777216+b*65536+c*256+d", accuracy_decimals: 0, update_interval: 2m }
-      - { key: scan_supportati_a0, mode: "01", pid: "A0", formula: "a*16777216+b*65536+c*256+d", accuracy_decimals: 0, update_interval: 2m }
-      - { key: scan_supportati_c0, mode: "01", pid: "C0", formula: "a*16777216+b*65536+c*256+d", accuracy_decimals: 0, update_interval: 2m }
-
-      # ---- Motore ----
-      - { key: scan_giri, mode: "01", pid: "0C", formula: "(a*256+b)/4", unit: "rpm", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_velocita, mode: "01", pid: "0D", formula: "a", unit: "km/h", state_class: measurement, accuracy_decimals: 1, device_class: speed, update_interval: 2m }
-      - { key: scan_carico, mode: "01", pid: "04", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_carico_assoluto, mode: "01", pid: "43", formula: "(a*256+b)/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_coppia_richiesta, mode: "01", pid: "61", formula: "a-125", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_coppia_effettiva, mode: "01", pid: "62", formula: "a-125", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_coppia_riferimento, mode: "01", pid: "63", formula: "a*256+b", unit: "Nm", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_coppia_attrito, mode: "01", pid: "8E", formula: "a-125", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_tempo_acceso, mode: "01", pid: "1F", formula: "a*256+b", unit: "s", state_class: measurement, accuracy_decimals: 1, device_class: duration, update_interval: 2m }
-      - { key: scan_acceleratore_d, mode: "01", pid: "49", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_acceleratore_e, mode: "01", pid: "4A", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_acceleratore_relativo, mode: "01", pid: "5A", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_farfalla, mode: "01", pid: "11", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_farfalla_comando, mode: "01", pid: "4C", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_ore_motore_totali, mode: "01", pid: "7F", formula: "(b*16777216+c*65536+d*256+e)/3600", unit: "h", state_class: measurement, accuracy_decimals: 1, device_class: duration, update_interval: 2m }
-      - { key: scan_ore_minimo_totali, mode: "01", pid: "7F", formula: "(f*16777216+g*65536+h*256+i)/3600", unit: "h", state_class: measurement, accuracy_decimals: 1, device_class: duration, update_interval: 1h }
-
-      # ---- Carburante ----
-      - { key: scan_consumo_lh, mode: "01", pid: "5E", formula: "(a*256+b)/20", unit: "L/h", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_consumo_gs, mode: "01", pid: "9D", formula: "(a*256+b)/50", unit: "g/s", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_iniezione_mg, mode: "01", pid: "A2", formula: "(a*256+b)/32", unit: "mg", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_anticipo_iniezione, mode: "01", pid: "5D", formula: "(a*256+b)/128-210", unit: "°", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_pressione_rail, mode: "01", pid: "23", formula: "(a*256+b)*10", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-
-      # ---- Aria, turbo ed EGR ----
-      - { key: scan_pressione_collettore, mode: "01", pid: "0B", formula: "a", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-      - { key: scan_pressione_collettore_87, mode: "01", pid: "87", formula: "(b*256+c)/32", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-      - { key: scan_pressione_atmosferica, mode: "01", pid: "33", formula: "a", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-      - { key: scan_temp_aspirazione, mode: "01", pid: "0F", formula: "a-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_temp_aspirazione_68, mode: "01", pid: "68", formula: "b-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_temp_intercooler, mode: "01", pid: "77", formula: "b-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_massa_aria, mode: "01", pid: "10", formula: "(a*256+b)/100", unit: "g/s", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_massa_aria_66, mode: "01", pid: "66", formula: "(b*256+c)/32", unit: "g/s", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_turbo_richiesto, mode: "01", pid: "70", formula: "(b*256+c)/32", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-      - { key: scan_turbo_effettivo, mode: "01", pid: "70", formula: "(d*256+e)/32", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 1h }
-      - { key: scan_geometria_richiesta, mode: "01", pid: "71", formula: "b/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_geometria_effettiva, mode: "01", pid: "71", formula: "c/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 1h }
-      - { key: scan_ingresso_compressore, mode: "01", pid: "6F", formula: "b", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-      - { key: scan_turbo_temp_compressore_in, mode: "01", pid: "75", formula: "b-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_turbo_temp_compressore_out, mode: "01", pid: "75", formula: "c-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 1h }
-      - { key: scan_turbo_temp_turbina_in, mode: "01", pid: "75", formula: "(d*256+e)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 1h }
-      - { key: scan_egr_comando, mode: "01", pid: "2C", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_egr_errore, mode: "01", pid: "2D", formula: "a/1.28-100", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_egr_comando_69, mode: "01", pid: "69", formula: "b/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_egr_effettiva_69, mode: "01", pid: "69", formula: "c/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 1h }
-      - { key: scan_egr_temp, mode: "01", pid: "6B", formula: "b-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-
-      # ---- Scarico e FAP ----
-      - { key: scan_gas_scarico_1, mode: "01", pid: "78", formula: "(b*256+c)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_gas_scarico_2, mode: "01", pid: "78", formula: "(d*256+e)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 1h }
-      - { key: scan_gas_scarico_3, mode: "01", pid: "78", formula: "(f*256+g)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 1h }
-      - { key: scan_gas_scarico_4, mode: "01", pid: "78", formula: "(h*256+i)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 1h }
-      - { key: scan_catalizzatore_1, mode: "01", pid: "3C", formula: "(a*256+b)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_catalizzatore_2, mode: "01", pid: "3E", formula: "(a*256+b)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_fap_temp_uscita, mode: "01", pid: "7C", formula: "(d*256+e)/10-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_fap_pressione_differenziale, mode: "01", pid: "7A", decode: { offset: 1, length: 2, type: int16, endian: big, scale: 0.01 }, unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-      - { key: scan_fap_pressione_ingresso, mode: "01", pid: "7A", formula: "(d*256+e)/100", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 1h }
-      - { key: scan_fap_minuti_medi_tra_rigenerazioni, mode: "01", pid: "8B", formula: "d*256+e", unit: "min", state_class: measurement, accuracy_decimals: 1, device_class: duration, update_interval: 2m }
-      - { key: scan_pressione_scarico, mode: "01", pid: "73", formula: "(b*256+c)/100", unit: "kPa", state_class: measurement, accuracy_decimals: 1, device_class: pressure, update_interval: 2m }
-      - { key: scan_portata_scarico, mode: "01", pid: "9E", formula: "(a*256+b)/5", unit: "kg/h", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_particolato, mode: "01", pid: "86", formula: "(b*256+c)/80", unit: "mg/m³", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-
-      # ---- AdBlue e NOx ----
-      - { key: scan_adblue_livello_85, mode: "01", pid: "85", formula: "f/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_adblue_consumo, mode: "01", pid: "85", formula: "(b*256+c)/200", unit: "L/h", state_class: measurement, accuracy_decimals: 1, update_interval: 1h }
-      - { key: scan_adblue_livello_9b, mode: "01", pid: "9B", formula: "d/2.55", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_adblue_temp, mode: "01", pid: "9B", formula: "c-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 1h }
-      - { key: scan_adblue_concentrazione, mode: "01", pid: "9B", formula: "b/4", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 1h }
-      - { key: scan_adblue_dosaggio, mode: "01", pid: "A5", formula: "b/2", unit: "%", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_nox_1, mode: "01", pid: "83", formula: "b*256+c", unit: "ppm", state_class: measurement, accuracy_decimals: 1, update_interval: 2m }
-      - { key: scan_nox_2, mode: "01", pid: "83", formula: "d*256+e", unit: "ppm", state_class: measurement, accuracy_decimals: 1, update_interval: 1h }
-
-      # ---- Temperature e diagnosi ----
-      - { key: scan_refrigerante_1, mode: "01", pid: "67", formula: "b-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 2m }
-      - { key: scan_refrigerante_2, mode: "01", pid: "67", formula: "c-40", unit: "°C", state_class: measurement, accuracy_decimals: 1, device_class: temperature, update_interval: 1h }
-      - { key: scan_km_con_spia, mode: "01", pid: "21", formula: "a*256+b", unit: "km", state_class: measurement, accuracy_decimals: 1, device_class: distance, update_interval: 2m }
-      - { key: scan_minuti_con_spia, mode: "01", pid: "4D", formula: "a*256+b", unit: "min", state_class: measurement, accuracy_decimals: 1, device_class: duration, update_interval: 2m }
-      - { key: scan_km_da_reset_errori, mode: "01", pid: "31", formula: "a*256+b", unit: "km", state_class: measurement, accuracy_decimals: 1, device_class: distance, update_interval: 2m }
-      - { key: scan_minuti_da_reset_errori, mode: "01", pid: "4E", formula: "a*256+b", unit: "min", state_class: measurement, accuracy_decimals: 1, device_class: duration, update_interval: 2m }
-      - { key: scan_avviamenti_da_reset, mode: "01", pid: "30", formula: "a", accuracy_decimals: 0, update_interval: 2m }
-      # ===== SCANSIONE TEMPORANEA: fine =====
+      # ---- PROVA: da togliere dopo il prossimo viaggio ----
+      - { key: prova_errori_centralina_1, mode: "01", pid: "01", formula: "a%128", accuracy_decimals: 0, update_interval: 2m }
+      - { key: prova_errori_centralina_2, mode: "01", pid: "01", formula: "g%128", accuracy_decimals: 0, update_interval: 2m }
+      - { key: prova_errori_centralina_3, mode: "01", pid: "01", formula: "m%128", accuracy_decimals: 0, update_interval: 2m }
+      - { key: prova_gas_scarico, mode: "01", pid: "78", formula: "(b*256+c)/10-40", unit: "°C", device_class: temperature, state_class: measurement, accuracy_decimals: 0, update_interval: 1m }
+      - { key: prova_fap_pressione, mode: "01", pid: "7A", decode: { offset: 1, length: 2, type: int16, endian: big, scale: 0.01 }, unit: "kPa", device_class: pressure, state_class: measurement, accuracy_decimals: 2, update_interval: 1m }
+      # Byte grezzi del PID 8B: supportati (a) e stato (b), per capire il falso "rigenerazione in corso"
+      - { key: prova_fap_byte_supporto, mode: "01", pid: "8B", formula: "a", accuracy_decimals: 0, update_interval: 1m }
+      - { key: prova_fap_byte_stato, mode: "01", pid: "8B", formula: "b", accuracy_decimals: 0, update_interval: 1m }
