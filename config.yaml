@@ -93,19 +93,19 @@ devices:
         update_interval: 15s
 
       # ---- Guasti ----
-      # Rispondono almeno due centraline: a = prima risposta, g = seconda. Qui si sommano.
+      # Rispondono tre centraline, una risposta ogni 7 byte: a = prima, h = seconda, o = terza. Qui si sommano.
       # 0 = spia motore spenta, 1 o piu = accesa
       - key: spia_motore
         mode: "01"
         pid: "01"
-        formula: "floor(a/128)+floor(g/128)"
+        formula: "floor(a/128)+floor(h/128)+floor(o/128)"
         icon: "mdi:engine"
         update_interval: 60s
 
       - key: numero_errori
         mode: "01"
         pid: "01"
-        formula: "(a%128)+(g%128)"
+        formula: "(a%128)+(h%128)+(o%128)"
         icon: "mdi:alert-circle"
         update_interval: 60s
 
@@ -130,10 +130,13 @@ devices:
 
       # ---- PROVA: da togliere dopo il prossimo viaggio ----
       - { key: prova_errori_centralina_1, mode: "01", pid: "01", formula: "a%128", accuracy_decimals: 0, update_interval: 2m }
-      - { key: prova_errori_centralina_2, mode: "01", pid: "01", formula: "g%128", accuracy_decimals: 0, update_interval: 2m }
-      - { key: prova_errori_centralina_3, mode: "01", pid: "01", formula: "m%128", accuracy_decimals: 0, update_interval: 2m }
+      - { key: prova_errori_centralina_2, mode: "01", pid: "01", formula: "h%128", accuracy_decimals: 0, update_interval: 2m }
+      - { key: prova_errori_centralina_3, mode: "01", pid: "01", formula: "o%128", accuracy_decimals: 0, update_interval: 2m }
       - { key: prova_gas_scarico, mode: "01", pid: "78", formula: "(b*256+c)/10-40", unit: "°C", device_class: temperature, state_class: measurement, accuracy_decimals: 0, update_interval: 1m }
       - { key: prova_fap_pressione, mode: "01", pid: "7A", decode: { offset: 1, length: 2, type: int16, endian: big, scale: 0.01 }, unit: "kPa", device_class: pressure, state_class: measurement, accuracy_decimals: 2, update_interval: 1m }
       # Byte grezzi del PID 8B: supportati (a) e stato (b), per capire il falso "rigenerazione in corso"
       - { key: prova_fap_byte_supporto, mode: "01", pid: "8B", formula: "a", accuracy_decimals: 0, update_interval: 1m }
       - { key: prova_fap_byte_stato, mode: "01", pid: "8B", formula: "b", accuracy_decimals: 0, update_interval: 1m }
+      # Controllo formula errori: allineamento deve dare 65016501; centralina_4 = 65 se ne risponde una quarta
+      - { key: prova_errori_allineamento, mode: "01", pid: "01", formula: "f*1000000+g*10000+m*100+n", accuracy_decimals: 0, update_interval: 2m }
+      - { key: prova_errori_centralina_4, mode: "01", pid: "01", formula: "t", accuracy_decimals: 0, update_interval: 2m }
