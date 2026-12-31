@@ -28,6 +28,9 @@ devices:
         - "ATS0"
         - "ATH0"
         - "ATSP0"
+        - "ATSP7"   # CAN 29 bit 500k, usato dalle Volvo di questa generazione
+      # Ripristina l'indirizzo standard dopo i sensori che parlano a una sola centralina
+      default_commands: ["ATCP18", "ATSHDB33F1", "ATAR", "ATCRA"]
     sensors:
       # PID 018B: confronta il valore con "Normalised trigger for PF regen"
       # di Car Scanner prima di fidarti.
@@ -93,19 +96,21 @@ devices:
         update_interval: 15s
 
       # ---- Guasti ----
-      # Rispondono tre centraline, una risposta ogni 7 byte: a = prima, h = seconda, o = terza. Qui si sommano.
-      # 0 = spia motore spenta, 1 o piu = accesa
+      # Chiede solo alla centralina motore (indirizzo 10): a questa domanda rispondono in tante.
+      # 0 = spia motore spenta, 1 = accesa
       - key: spia_motore
         mode: "01"
         pid: "01"
-        formula: "floor(a/128)+floor(h/128)+floor(o/128)"
+        pre_commands: ["ATCP18", "ATSHDA10F1", "ATAR", "ATCRA"]
+        formula: "floor(a/128)"
         icon: "mdi:engine"
         update_interval: 60s
 
       - key: numero_errori
         mode: "01"
         pid: "01"
-        formula: "(a%128)+(h%128)+(o%128)"
+        pre_commands: ["ATCP18", "ATSHDA10F1", "ATAR", "ATCRA"]
+        formula: "a%128"
         icon: "mdi:alert-circle"
         update_interval: 60s
 
@@ -129,14 +134,22 @@ devices:
       - { key: km_da_reset_errori, mode: "01", pid: "31", formula: "a*256+b", unit: "km", device_class: distance, state_class: measurement, accuracy_decimals: 0, update_interval: 5m }
 
       # ---- PROVA: da togliere dopo il prossimo viaggio ----
-      - { key: prova_errori_centralina_1, mode: "01", pid: "01", formula: "a%128", accuracy_decimals: 0, update_interval: 2m }
-      - { key: prova_errori_centralina_2, mode: "01", pid: "01", formula: "h%128", accuracy_decimals: 0, update_interval: 2m }
-      - { key: prova_errori_centralina_3, mode: "01", pid: "01", formula: "o%128", accuracy_decimals: 0, update_interval: 2m }
       - { key: prova_gas_scarico, mode: "01", pid: "78", formula: "(b*256+c)/10-40", unit: "°C", device_class: temperature, state_class: measurement, accuracy_decimals: 0, update_interval: 1m }
       - { key: prova_fap_pressione, mode: "01", pid: "7A", decode: { offset: 1, length: 2, type: int16, endian: big, scale: 0.01 }, unit: "kPa", device_class: pressure, state_class: measurement, accuracy_decimals: 2, update_interval: 1m }
       # Byte grezzi del PID 8B: supportati (a) e stato (b), per capire il falso "rigenerazione in corso"
       - { key: prova_fap_byte_supporto, mode: "01", pid: "8B", formula: "a", accuracy_decimals: 0, update_interval: 1m }
       - { key: prova_fap_byte_stato, mode: "01", pid: "8B", formula: "b", accuracy_decimals: 0, update_interval: 1m }
-      # Controllo formula errori: allineamento deve dare 65016501; centralina_4 = 65 se ne risponde una quarta
-      - { key: prova_errori_allineamento, mode: "01", pid: "01", formula: "f*1000000+g*10000+m*100+n", accuracy_decimals: 0, update_interval: 2m }
-      - { key: prova_errori_centralina_4, mode: "01", pid: "01", formula: "t", accuracy_decimals: 0, update_interval: 2m }
+
+      # ---- PROVA: sistema ibrido a 48 V (sola lettura) ----
+      # Parametri standard
+      - { key: prova_48v_carica_std, mode: "01", pid: "5B", formula: "a/2.55", unit: "%", state_class: measurement, accuracy_decimals: 0, update_interval: 30s }
+      - { key: prova_48v_tensione_std, mode: "01", pid: "9A", formula: "(c*256+d)/64", unit: "V", device_class: voltage, state_class: measurement, accuracy_decimals: 1, update_interval: 30s }
+      - { key: prova_48v_corrente_std, mode: "01", pid: "9A", decode: { offset: 4, length: 2, type: int16, endian: big, scale: 0.1 }, unit: "A", device_class: current, state_class: measurement, accuracy_decimals: 1, update_interval: 30s }
+      # Codici Volvo, centralina batteria (noti per le ibride plug-in: sul B4 da verificare)
+      # Fonte codici: OBDb (github.com/OBDb), licenza CC BY-SA 4.0
+      - { key: prova_48v_carica, mode: "22", pid: "4801", pre_commands: ["ATCP1D", "ATSHD01635", "ATCRA1EC6AE80"], formula: "(a*256+b)/500", unit: "%", state_class: measurement, accuracy_decimals: 0, update_interval: 1m }
+      - { key: prova_48v_corrente, mode: "22", pid: "4802", pre_commands: ["ATCP1D", "ATSHD01635", "ATCRA1EC6AE80"], decode: { offset: 0, length: 2, type: int16, endian: big, scale: 0.02 }, unit: "A", device_class: current, state_class: measurement, accuracy_decimals: 1, update_interval: 1m }
+      - { key: prova_48v_tensione, mode: "22", pid: "4803", pre_commands: ["ATCP1D", "ATSHD01635", "ATCRA1EC6AE80"], formula: "(a*256+b)/100", unit: "V", device_class: voltage, state_class: measurement, accuracy_decimals: 1, update_interval: 1m }
+      - { key: prova_48v_temperatura, mode: "22", pid: "491B", pre_commands: ["ATCP1D", "ATSHD01635", "ATCRA1EC6AE80"], formula: "(a*256+b)/100-50", unit: "°C", device_class: temperature, state_class: measurement, accuracy_decimals: 0, update_interval: 1m }
+      # Carica in % della batteria 12 V
+      - { key: prova_12v_carica, mode: "22", pid: "4028", pre_commands: ["ATCP1D", "ATSHD01A01", "ATCRA1F402E80"], formula: "(a*256+b)/10", unit: "%", state_class: measurement, accuracy_decimals: 0, update_interval: 1m }
